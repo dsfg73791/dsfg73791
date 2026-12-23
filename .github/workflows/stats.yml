@@ -1,0 +1,45 @@
+name: Update GitHub statistics
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3,15 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stats.yml'
+      - 'scripts/**'
+      - 'assets/fonts/outlines.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dsfg-profile-statistics
+  cancel-in-progress: false
+
+jobs:
+  statistics:
+    if: github.repository == 'dsfg73791/dsfg73791' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Refresh statistics and language usage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/render.mts
+      - name: Commit changed statistics only
+        run: |
+          git add -- 'assets/stats/stats-*.svg'
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update GitHub statistics"
+          git push origin HEAD:main
